@@ -758,3 +758,21 @@ road on it is expected to be full (or the whole route ≥ 20% slower) and you wo
 least 2 minutes. If the route a normal app would pick has traffic likely, the fastest clear
 route gets a yellow **"★ Highly recommended"** badge, a yellow "Traffic ahead" box with its
 own Google Maps button, and becomes "Your route" (when it is within your ε).
+
+## ESP32 sensors (temperature, humidity, water level)
+
+- Sketch: `hardware/esp32_sensors/esp32_sensors.ino` (wiring + Arduino IDE steps inside).
+  The sensor is not tied to a street: it reports the weather where it is.
+- The ESP32 sends `POST /sensors/reading` every 10 s:
+  `{"device_id":"esp32-1","temperature_c":21.5,"humidity_pct":55,"water_raw":300}`
+- **Sensors** page (`/sensors`): live values, road condition (dry / wet / flooding / ice possible),
+  what it means for routing, and the last hour as charts.
+- **Map page**: wet, flooded or icy conditions make every road carry fewer cars
+  (`CAPACITY_FACTOR_*` in `config.py`), so traffic builds up sooner in the travel times, the
+  traffic alert and the recommended route; a "Road conditions (live sensor)" box explains it.
+- Test without the ESP32:
+  `curl -X POST http://localhost:8000/sensors/reading -H "Content-Type: application/json" -d '{"water_raw":1900}'`
+- Optional security: set `DEVICE_KEY` on the server and the same text in the sketch.
+- On Vercel, connect a free **Upstash Redis** database (Vercel project → Storage) so readings
+  are kept between server restarts; it is detected automatically. Without it, readings are
+  kept in memory (fine on your laptop).

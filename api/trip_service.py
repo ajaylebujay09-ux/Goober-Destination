@@ -34,6 +34,7 @@ class TripService:
         self.current: dict | None = None      # the last trip planned on the map page
         self._jobs: dict = {}                   # our own OSM route searches running in the background
         self._finder = None                     # route finder for those searches (tests swap it)
+        self.sensors = None                     # ESP32 readings store (set by the app)
 
     def _routes(self, origin, destination) -> list[dict]:
         """Routes for a trip: OSRM, then side points, then (if still too few) our own
@@ -73,6 +74,18 @@ class TripService:
                     report["osm"] = "Looking for more routes on the OpenStreetMap roads…"
             return self._cache[key]
 
+    def _road_conditions(self) -> dict:
+        """Current road conditions from the ESP32 sensor(s); normal if there are none."""
+        normal = {"level": "normal", "capacity_factor": 1.0, "message": None, "fresh_sensors": 0}
+        if self.sensors is None:
+            return normal
+        from sensors.hazards import road_conditions
+        from sensors.store import now
+        try:
+            return road_conditions(self.sensors.latest(), now())
+        except Exception:                       # sensor storage down: plan without it
+            return normal
+
     def _start_osm(self, key: str, o: dict, d: dict) -> dict:
         job = {"done": False, "found": [], "problem": None}
 
@@ -111,6 +124,10 @@ class TripService:
                 raise ValueError(f"There are only {net.n_routes} routes")
             surge = Surge(req.surge.route_index, req.surge.extra_vph,
                           depart_timestamp(req.day, req.surge.start), req.surge.duration_min)
+        # live ESP32 sensor: wet / flooded / icy roads carry fewer cars
+        roads = self._road_conditions()
+        if roads["capacity_factor"] < 1.0:
+            net.capacity_factor = roads["capacity_factor"]
         auto = req.group_size is None
         group_size, group_note = (estimate_group(net, depart) if auto else (req.group_size, "set by you"))
         plan = plan_group(net, depart, group_size, req.epsilon, surge)
@@ -147,6 +164,7 @@ class TripService:
                 "route_search": {"report": report, "text": describe(report),
                                  "pending": bool(report and report.get("pending"))},
                 "snapped": snapped, "warnings": snap_warnings(snapped),
+                "road_conditions": roads,
                 "shared_km": round(float(net.length_km[net.incidence.sum(axis=0) > 1].sum()), 1),
                 "note": "Real roads from OpenStreetMap (via OSRM). Traffic is SIMULATED from "
                         "road type and time of day; capacities are estimates."}
@@ -261,3 +279,4 @@ def add_osm_routes(o: dict, d: dict, routes: list[dict], report: dict, finder=No
         return routes
     found, problem = osm_search(o, d, finder)
     return merge_osm_routes(routes, found, problem, report)
+

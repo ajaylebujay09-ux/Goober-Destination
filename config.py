@@ -293,6 +293,20 @@ TRIP_JAM_DELAY_SHARE: float = 0.20    # ... or the whole route at least 20% slow
 TRIP_JAM_MIN_LOSS_MIN: float = 2.0    # ... and the driver loses at least this many minutes
 TRIP_AVOID_MAX_EXTRA_MIN: float = 3.0 # recommend the clear route only if at most this much slower
 
+# --- ESP32 sensors: temperature, humidity, water level (sensors/) -------------
+DEVICE_KEY: str = os.environ.get("DEVICE_KEY", "")   # if set, the ESP32 must send it (header X-Device-Key)
+SENSOR_STALE_S: int = 120             # a reading older than this is ignored (sensor off?)
+SENSOR_HISTORY: int = 360             # readings kept per sensor (1 hour at one per 10 s)
+WATER_RAW_DRY: int = 0                # raw value (0-4095) of the water sensor when dry ...
+WATER_RAW_WET: int = 2000             # ... and when fully under water (measure yours, see the sketch)
+FLOOD_WARN_PCT: float = 40.0          # water level from here: "flood warning"
+FLOOD_PCT: float = 70.0               # water level from here: road flooded, routes avoid it
+ICE_TEMP_C: float = 2.0               # at or below this temperature ...
+ICE_HUMIDITY_PCT: float = 80.0        # ... and this humidity: "icy roads possible"
+CAPACITY_FACTOR_WET: float = 0.90     # wet roads: 10% fewer cars per hour get through
+CAPACITY_FACTOR_FLOODED: float = 0.75 # flooding: 25% fewer
+CAPACITY_FACTOR_ICE: float = 0.80     # icy: 20% fewer
+
 # --- "Drivers making this trip": automatic estimate ---------------------------
 # Simulated cars passing the busiest point of the fastest route during the next
 # TRIP_GROUP_WINDOW_MIN minutes, times the share we assume uses our app.

@@ -47,6 +47,12 @@ class TripNetwork:
     offset_min: np.ndarray        # (S,) minutes from the start until a driver reaches it
     access: np.ndarray            # (S,) True = driver's own start/end street
     observed: list | None = None  # (S,) real-count fit per piece (Toronto counts) or None
+    capacity_factor: float = 1.0  # road conditions (ESP32 sensor): wet/flooded/icy roads carry fewer cars.
+                                  # Only the roads get slower; the number of cars that want to drive stays the same.
+
+    @property
+    def effective_capacity(self) -> np.ndarray:
+        return self.capacity * self.capacity_factor
 
     @property
     def n_routes(self) -> int:
@@ -226,7 +232,7 @@ def surge_vph(net: TripNetwork, surge: Surge | None, depart: pd.Timestamp,
 # ------------------------------------------------------------- travel time + CO2
 def piece_times(net: TripNetwork, flow_vph: np.ndarray) -> np.ndarray:
     """BPR minutes on each piece."""
-    return net.t0_min * (1 + config.BPR_ALPHA * (np.maximum(flow_vph, 0) / net.capacity) ** config.BPR_BETA)
+    return net.t0_min * (1 + config.BPR_ALPHA * (np.maximum(flow_vph, 0) / net.effective_capacity) ** config.BPR_BETA)
 
 
 def route_times(net: TripNetwork, flow_vph: np.ndarray) -> np.ndarray:

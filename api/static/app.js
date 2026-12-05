@@ -306,13 +306,17 @@ function render(data, fit) {
   }
   $("warnings").innerHTML = (data.warnings || []).map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join("");
 
-  // traffic alert
+  // road conditions from the ESP32 sensor (wet / flooding / ice), then the traffic alert
+  const rc = data.road_conditions;
+  const rcIcon = { wet: "🌧", flooding: "🌊", icy: "❄" }[rc && rc.level] || "⚠";
+  const rcHtml = rc && rc.message ? `<div class="alert alert--warn"><div class="alert__title">${rcIcon} Road conditions (live sensor)</div>
+      <div class="alert__text">${esc(rc.message)}</div></div>` : "";
   const t = p.traffic;
-  $("traffic_alert").innerHTML = t && t.message ? (t.recommended !== null && t.recommended !== undefined
+  $("traffic_alert").innerHTML = rcHtml + (t && t.message ? (t.recommended !== null && t.recommended !== undefined
     ? `<div class="alert alert--rec"><div class="alert__title">⚠ Traffic ahead · take Route ${t.recommended + 1}</div>
          <div class="alert__text">${esc(t.message)}</div>
          ${routes[t.recommended].maps_url ? `<a class="btn btn--light btn--block" href="${routes[t.recommended].maps_url}" target="_blank" rel="noopener">Navigate Route ${t.recommended + 1} (recommended) ↗</a>` : ""}</div>`
-    : `<div class="alert alert--warn"><div class="alert__title">⚠ Traffic ahead</div><div class="alert__text">${esc(t.message)}</div></div>`) : "";
+    : `<div class="alert alert--warn"><div class="alert__title">⚠ Traffic ahead</div><div class="alert__text">${esc(t.message)}</div></div>`) : "");
 
   // your route
   const y = p.you, yr = routes[y.route];

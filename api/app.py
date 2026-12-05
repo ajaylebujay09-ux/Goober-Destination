@@ -27,7 +27,7 @@ import config
 from api.networks import Networks, NoTripError
 from api.schemas import (
     BatchRequest, ClockRequest, ExperimentRequest, HandoffRequest, RouteRequest, RouteResponse, RoutesRequest,
-    TripPlanRequest,
+    TripPlanRequest, SensorReading,
 )
 from api.trip_service import TripService
 from routing import geocode, providers
@@ -55,6 +55,9 @@ def create_app() -> FastAPI:
     app.state.lock = threading.Lock()     # endpoints run in a thread pool
     app.state.trips = TripService()
     app.state.networks = Networks(app.state.trips)
+    from sensors.store import make_store
+    app.state.sensors = make_store()
+    app.state.trips.sensors = app.state.sensors
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     @app.exception_handler(Exception)
@@ -72,7 +75,7 @@ def create_app() -> FastAPI:
         """Pages and their CSS/JS change while we build: make the browser check for
         a new version every time (it still reuses its copy when nothing changed)."""
         response = await call_next(request)
-        if request.url.path in ("/", "/predict", "/map") or request.url.path.startswith("/static/"):
+        if request.url.path in ("/", "/predict", "/map", "/sensors") or request.url.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-cache"
         return response
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -323,6 +326,45 @@ def create_app() -> FastAPI:
         return out
 
     # ------------------------------------------------------------ Phase 1 helpers
+    # ------------------------------------------------------------ ESP32 sensors
+    @app.get("/sensors", response_class=FileResponse, include_in_schema=False)
+    def sensors_page():
+        return FileResponse(HERE / "static" / "sensors.html")
+
+    @app.post("/sensors/reading")
+    def sensor_reading(reading: SensorReading, request: Request):
+        """The ESP32 sends its readings here (JSON) every few seconds."""
+        from sensors.hazards import condition
+        from sensors.store import now
+        if config.DEVICE_KEY and request.headers.get("x-device-key") != config.DEVICE_KEY:
+            raise HTTPException(401, "Wrong or missing device key (header X-Device-Key)")
+        r = reading.model_dump()
+        r["received_at"] = now()
+        app.state.sensors.save(r, config.SENSOR_HISTORY)
+        return {"ok": True, "condition": condition(r, r["received_at"])}
+
+    @app.get("/sensors/latest")
+    def sensors_latest():
+        """Latest reading of every sensor, and the road conditions they mean for all trips."""
+        from sensors.hazards import condition, road_conditions
+        from sensors.store import now
+        t = now()
+        readings = app.state.sensors.latest()
+        return {"store": app.state.sensors.kind,
+                "sensors": [{**r, "condition": condition(r, t)} for r in readings],
+                "roads": road_conditions(readings, t),
+                "thresholds": {"flood_warn_pct": config.FLOOD_WARN_PCT, "flood_pct": config.FLOOD_PCT,
+                               "ice_temp_c": config.ICE_TEMP_C, "ice_humidity_pct": config.ICE_HUMIDITY_PCT,
+                               "factor_wet": config.CAPACITY_FACTOR_WET,
+                               "factor_flooded": config.CAPACITY_FACTOR_FLOODED,
+                               "factor_ice": config.CAPACITY_FACTOR_ICE}}
+
+    @app.get("/sensors/history")
+    def sensors_history(device_id: str = "esp32-1"):
+        from sensors.hazards import water_percent
+        rows = app.state.sensors.history(device_id)
+        return {"device_id": device_id, "readings": [{**r, "water_level_pct": water_percent(r)} for r in rows]}
+
     @app.get("/api/health")
     def health():
         return {"status": "ok", "phase": 3, "routing_provider": config.ROUTING_PROVIDER}

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goober Dashers · Sensors</title>
+<meta name="theme-color" content="#15123A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Goober Dashers">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/img/icon-192.png">
+<link rel="apple-touch-icon" href="/static/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/static/goober.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/shell.js"></script>
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  .sens-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--gap); }
+  .effect { font-size: 40px; font-family: var(--display); font-weight: 600; line-height: 1.1; margin: 6px 0 2px; }
+  .levels { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+  .levels div { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); }
+  .levels div.on { background: rgba(232, 51, 143, 0.18); color: #fff; font-weight: 600; }
+  .state-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .pill--dry { color: var(--ok); background: rgba(46, 204, 138, 0.14); }
+  .pill--warning { color: var(--busy); background: rgba(255, 180, 49, 0.16); }
+  .pill--flooded { color: #fff; background: var(--jam); animation: blink 1.4s ease-in-out infinite; }
+  .pill--unknown, .pill--old { color: var(--closed); background: rgba(141, 138, 184, 0.16); }
+  .pill--ice { color: #BFE3FF; background: rgba(103, 180, 255, 0.18); }
+  .minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+  .chart-box { position: relative; height: 170px; }
+  pre.code { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: #0E0C26; color: #A8E89A;
+             font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
+  .empty { padding: 18px; border-radius: 12px; background: rgba(255,255,255,0.04); color: var(--ink-2); line-height: 1.5; }
+  select#device { width: auto; min-width: 180px; }
+  @media (max-width: 900px) { .sens-grid, .minis { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" id="shell"></nav>
+<main class="main viz-root">
+  <section class="band">
+    <div class="band__content">
+      <span class="band__place" id="where">ESP32 weather sensor</span>
+      <h1 class="band__title">Sensors</h1>
+      <p class="band__summary">Live temperature, humidity and water level from the ESP32. Wet, flooded or icy conditions make roads carry fewer cars, so the map's travel times and recommended routes adjust.</p>
+      <div class="band__chips"><span class="band__chip" id="updated">Waiting for data…</span>
+        <span class="band__chip" id="store_kind"></span></div>
+    </div>
+    <img class="band__logo" src="/static/img/icon-192.png" alt="Goober Dashers logo">
+  </section>
+
+  <div class="ns">
+    <span class="ns-label">Sensor:</span>
+    <select id="device"></select>
+  </div>
+
+  <div id="empty" class="empty" hidden>
+    <b>No readings yet.</b> Upload the ESP32 sketch (<code>hardware/esp32_sensors/esp32_sensors.ino</code>),
+    set your Wi-Fi and this website's address in it, and the first reading appears here within 10 seconds.
+    You can also test without the ESP32:
+    <pre class="code" id="curl_example"></pre>
+  </div>
+
+  <div class="tiles" id="tiles">
+    <div class="card tile"><div class="label">Temperature</div><div class="value" id="t_temp">–</div><div class="delta" id="t_temp_d">&nbsp;</div></div>
+    <div class="card tile"><div class="label">Humidity</div><div class="value" id="t_hum">–</div><div class="delta" id="t_hum_d">&nbsp;</div></div>
+    <div class="card tile"><div class="label">Water level</div><div class="value" id="t_water">–</div><div class="delta" id="t_water_d">&nbsp;</div></div>
+    <div class="card tile"><div class="label">Road condition</div><div class="value" id="t_road">–</div><div class="delta" id="t_road_d">&nbsp;</div></div>
+  </div>
+
+  <div class="sens-grid" style="margin-top: var(--gap)">
+    <div class="card">
+      <h2>What this means for routing</h2>
+      <p class="note">Applied to every trip planned on the map while the reading is fresh.</p>
+      <div class="effect" id="effect">–</div>
+      <p class="note" id="effect_note"></p>
+      <div class="levels" id="levels"></div>
+    </div>
+    <div class="card">
+      <h2>Right now</h2>
+      <div class="state-row" id="pills"></div>
+      <p class="note" id="explain" style="margin-top:8px"></p>
+      <h3 style="margin-top:14px">Send data from the ESP32 to</h3>
+      <pre class="code" id="post_url"></pre>
+    </div>
+  </div>
+
+  <div class="minis" style="margin-top: var(--gap)">
+    <div class="card"><h3>Temperature (°C)</h3><div class="chart-box"><canvas id="c_temp" role="img" aria-label="Temperature over time"></canvas></div></div>
+    <div class="card"><h3>Humidity (%)</h3><div class="chart-box"><canvas id="c_hum" role="img" aria-label="Humidity over time"></canvas></div></div>
+    <div class="card"><h3>Water level (%)</h3><div class="chart-box"><canvas id="c_water" role="img" aria-label="Water level over time with flood lines"></canvas></div></div>
+  </div>
+</main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const css = (n) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const FLOOD_TEXT = { dry: "Dry", warning: "Wet roads", flooded: "Flooding", unknown: "No data" };
+let charts = {}, lastData = null;
+
+$("post_url").textContent = `POST ${location.origin}/sensors/reading`;
+$("curl_example").textContent =
+  `curl -X POST ${location.origin}/sensors/reading -H "Content-Type: application/json" \\\n` +
+  `  -d '{"device_id":"esp32-1","temperature_c":21.5,"humidity_pct":55,"water_raw":300}'`;
+
+function ago(s) { return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; }
+
+function lineChart(id, label, color, extra = []) {
+  return new Chart($(id), {
+    type: "line",
+    data: { labels: [], datasets: [{ label, data: [], borderColor: color, backgroundColor: color, borderWidth: 2,
+      pointRadius: 0, pointHoverRadius: 4, tension: 0.25 }, ...extra] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: extra.length > 0, position: "top", align: "start",
+                 labels: { boxWidth: 10, boxHeight: 10, color: css("--text-secondary") } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 5, maxRotation: 0, color: css("--text-secondary") } },
+                y: { grid: { color: css("--grid") }, border: { display: false }, ticks: { color: css("--text-secondary") } } } },
+  });
+}
+
+function setup() {
+  charts.temp = lineChart("c_temp", "Temperature", "#2D8CF0");
+  charts.hum = lineChart("c_hum", "Humidity", "#1FAE6E");
+  charts.water = lineChart("c_water", "Water level", "#2D8CF0", [
+    { label: "Wet roads", data: [], borderColor: "#FFB431", borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0 },
+    { label: "Flooding", data: [], borderColor: "#FF5A64", borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0 },
+  ]);
+  charts.water.options.scales.y.min = 0;
+  charts.water.options.scales.y.max = 100;
+}
+
+async function refresh() {
+  let data;
+  try { data = await (await fetch("/sensors/latest")).json(); } catch (e) { return; }
+  lastData = data;
+  $("store_kind").textContent = data.store === "redis" ? "Saved in the database" : "Kept in memory";
+  const sel = $("device"), ids = data.sensors.map((s) => s.device_id);
+  if ([...sel.options].map((o) => o.value).join() !== ids.join()) {
+    const keep = sel.value;
+    sel.innerHTML = ids.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    if (ids.includes(keep)) sel.value = keep;
+  }
+  $("empty").hidden = ids.length > 0;
+  $("tiles").style.opacity = ids.length ? 1 : 0.5;
+  if (!ids.length) { $("updated").textContent = "Waiting for data…"; return; }
+  const s = data.sensors.find((x) => x.device_id === sel.value) || data.sensors[0];
+  const c = s.condition, th = data.thresholds;
+
+  $("t_temp").textContent = s.temperature_c != null ? `${s.temperature_c.toFixed(1)} °C` : "–";
+  $("t_temp_d").textContent = c.ice_possible ? "Ice possible on roads" : s.temperature_c != null ? "No ice risk" : "sensor not sending";
+  $("t_hum").textContent = s.humidity_pct != null ? `${s.humidity_pct.toFixed(0)} %` : "–";
+  $("t_hum_d").textContent = s.humidity_pct != null ? (s.humidity_pct >= 80 ? "Very damp" : "Normal") : "sensor not sending";
+  $("t_water").textContent = c.water_pct != null ? `${c.water_pct.toFixed(0)} %` : "–";
+  $("t_water_d").textContent = s.water_raw != null ? `raw ${s.water_raw} of 4095` : " ";
+  $("t_road").textContent = c.stale ? "No recent data" : FLOOD_TEXT[c.flood];
+  $("t_road_d").textContent = c.flood === "flooded" ? "Roads carry fewer cars" :
+    c.flood === "warning" ? `Flooding from ${th.flood_pct}%` : `Wet roads from ${th.flood_warn_pct}%`;
+  $("updated").textContent = `Last reading ${ago(c.age_s)}`;
+  $("where").textContent = `ESP32 "${s.device_id}"`;
+
+  const pills = [`<span class="pill pill--${c.stale ? "old" : c.flood}">💧 ${c.stale ? "Old reading" : FLOOD_TEXT[c.flood]}</span>`];
+  if (c.ice_possible) pills.push(`<span class="pill pill--ice">❄ Ice possible</span>`);
+  $("pills").innerHTML = pills.join("");
+  $("explain").textContent = c.stale ? `No new reading for ${ago(c.age_s)}: is the ESP32 on and connected to Wi-Fi?`
+    : c.flood === "flooded" ? "Flooding: the map shows a road-conditions warning and plans with slower roads."
+    : c.flood === "warning" ? "Water is rising: roads are wet and a bit slower."
+    : "All good: normal road conditions.";
+
+  const roads = data.roads;
+  const pct = Math.round((1 - roads.capacity_factor) * 100);
+  $("effect").textContent = pct ? `−${pct}% road capacity` : "Normal roads";
+  $("effect_note").textContent = roads.message || "No wet, flooded or icy conditions reported right now.";
+  const lv = [["normal", "Dry, above freezing", 1], ["wet", `Wet (water ≥ ${th.flood_warn_pct}%)`, th.factor_wet],
+              ["icy", `Icy (≤ ${th.ice_temp_c} °C and ≥ ${th.ice_humidity_pct}% humidity)`, th.factor_ice],
+              ["flooding", `Flooding (water ≥ ${th.flood_pct}%)`, th.factor_flooded]];
+  $("levels").innerHTML = lv.map(([k, label, f]) =>
+    `<div class="${roads.level === k ? "on" : ""}"><span>${esc(label)}</span><span>${f < 1 ? "−" + Math.round((1 - f) * 100) + "%" : "normal"}</span></div>`).join("");
+
+  try {
+    const h = (await (await fetch(`/sensors/history?device_id=${encodeURIComponent(s.device_id)}`)).json()).readings;
+    const labels = h.map((r) => new Date(r.received_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    for (const [k, f] of [["temp", (r) => r.temperature_c], ["hum", (r) => r.humidity_pct], ["water", (r) => r.water_level_pct]]) {
+      charts[k].data.labels = labels;
+      charts[k].data.datasets[0].data = h.map(f);
+    }
+    charts.water.data.datasets[1].data = h.map(() => th.flood_warn_pct);
+    charts.water.data.datasets[2].data = h.map(() => th.flood_pct);
+    Object.values(charts).forEach((ch) => ch.update());
+  } catch (e) { /* history is optional */ }
+}
+
+$("device").addEventListener("change", refresh);
+setup();
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@
     { href: "/map", label: "Map", icon: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>' },
     { href: "/", label: "Dashboard", icon: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>' },
     { href: "/predict", label: "Prediction", icon: '<path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/>' },
+    { href: "/sensors", label: "Sensors", icon: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9 15a3 3 0 0 0 3 3"/>' },
     { href: "/docs", label: "API docs", icon: '<path d="M8 6 2 12l6 6M16 6l6 6-6 6"/>' },
   ];
 

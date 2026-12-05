@@ -65,7 +65,7 @@ body { font-family: var(--font); }
 .viz-root .stack, .viz-root .charts, .viz-root .layout { gap: var(--gap); }
 
 /* Tiles -> gradient metric cards */
-.viz-root .tiles { gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+.viz-root .tiles { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
 .viz-root .tile {
   position: relative; overflow: hidden; isolation: isolate; color: #fff; border: 0;
   border-radius: var(--radius); padding: 14px 16px 16px;

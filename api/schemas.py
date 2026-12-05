@@ -88,3 +88,12 @@ class TripPlanRequest(BaseModel):
 class ClockRequest(BaseModel):
     day: str = Field(default="weekday", pattern="^(weekday|weekend)$")
     time: str = Field(default="08:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class SensorReading(BaseModel):
+    """One message from the ESP32 (any field may be missing if a sensor failed)."""
+    device_id: str = Field("esp32-1", max_length=40)
+    temperature_c: float | None = Field(None, ge=-50, le=80)
+    humidity_pct: float | None = Field(None, ge=0, le=100)
+    water_raw: int | None = Field(None, ge=0, le=4095)
+    water_pct: float | None = Field(None, ge=0, le=100)

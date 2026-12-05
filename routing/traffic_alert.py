@@ -32,7 +32,7 @@ def route_outlook(net: TripNetwork, r: int, flows: np.ndarray, depart: pd.Timest
     free = float(net.t0_min[pieces].sum())
     with_traffic = float(t[pieces].sum())
     loss = with_traffic - free
-    vc = flows / net.capacity
+    vc = flows / net.effective_capacity
     main = pieces[~net.access[pieces]] if (~net.access[pieces]).any() else pieces
     soon = main[net.offset_min[main] <= config.TRIP_ALERT_HORIZON_MIN]
     jam_pieces = soon[vc[soon] >= config.TRIP_JAM_VC]
