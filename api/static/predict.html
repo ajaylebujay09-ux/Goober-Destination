@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goober Dashers · Prediction</title>
+<meta name="theme-color" content="#15123A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Goober Dashers">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/img/icon-192.png">
+<link rel="apple-touch-icon" href="/static/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/static/goober.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/shell.js"></script>
+<script src="/static/network-switch.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh; padding: 20px 24px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  h3 { font-size: 14px; margin: 0 0 2px; }
+  .sub, .note { color: var(--text-secondary); font-size: 13px; }
+  .note { margin: 0 0 12px; max-width: 900px; line-height: 1.45; }
+  a { color: var(--accent); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .stack { display: grid; gap: 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 12px; }
+  .controls label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--text-secondary); }
+  select, input { padding: 6px 8px; font-size: 14px; border: 1px solid var(--axis); border-radius: 6px;
+                  background: var(--surface-1); color: var(--text-primary); }
+  input[type=number] { width: 90px; }
+  input[type=time] { width: 110px; }
+  button { padding: 8px 16px; border: 0; border-radius: 6px; font-size: 14px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  @media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+  .chart-box { position: relative; height: 300px; }
+  .chart-box.short { height: 240px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  td.best { font-weight: 700; }
+  td { white-space: nowrap; }
+  td:first-child { white-space: normal; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
+  .tile { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); }
+  .tile .value { font-size: 24px; font-weight: 650; margin: 2px 0; }
+  .tile .delta { font-size: 12px; color: var(--text-secondary); }
+  .good { color: var(--good); } .bad { color: var(--bad); }
+  .headline { font-size: 15px; line-height: 1.5; margin: 4px 0 8px; }
+  .status { font-size: 13px; color: var(--text-secondary); min-height: 18px; }
+  .status.err { color: var(--bad); }
+  .ns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 16px; }
+  .ns-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .ns-btn { margin: 0; padding: 7px 12px; font-size: 13px; border-radius: 999px; border: 1px solid var(--axis);
+            background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  .ns-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ns-btn.on .ns-sub { color: rgba(255,255,255,.85); }
+  .ns-btn:disabled { cursor: default; opacity: 1; color: var(--text-secondary); }
+  .ns-sub { color: var(--text-secondary); font-weight: 400; }
+  .ns-btn a { color: var(--accent); }
+
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" id="shell"></nav>
+<main class="main viz-root">
+  <section class="band">
+    <svg class="band__art" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M220 150 C 320 150, 330 40, 430 40 S 560 120, 620 60"/>
+      <path d="M200 20 C 300 30, 380 130, 480 110 S 580 20, 640 30"/>
+      <circle class="band__car band__car--sun" cx="430" cy="40" r="7"/>
+      <circle class="band__car band__car--white" cx="480" cy="110" r="6"/>
+      <circle class="band__car band__car--blue" cx="300" cy="118" r="6"/>
+    </svg>
+    <div class="band__content">
+      <span class="band__place">Looking 10–20 min ahead</span>
+      <h1 class="band__title">Prediction</h1>
+      <p class="band__summary">Route drivers with the traffic forecast for when they reach the road, not the traffic right now.</p>
+      <div class="band__chips"><span class="band__chip">Forecast vs actual</span><span class="band__chip">Reactive vs predictive</span></div>
+    </div>
+    <img class="band__logo" src="/static/img/icon-192.png" alt="Goober Dashers logo">
+  </section>
+  <div class="ns" id="net_switch"></div>
+  <p class="note" id="net_note"></p>
+
+  <div class="stack">
+    <!-- ====================================================== Experiment -->
+    <div class="card">
+      <h2>Reactive vs predictive routing during an event surge</h2>
+      <p class="note">A scheduled event (game, concert) suddenly sends extra cars onto one route.
+        App users leave every 5 minutes. <b>Reactive</b> routes them with traffic as it is <i>now</i>.
+        <b>Predictive</b> routes them with traffic <i>forecast for when they reach the route</i>.
+        Both count their own drivers, so the only difference is the forecast. <b>Selfish</b> = fastest route now (like Google Maps today).</p>
+      <div class="controls">
+        <div><label for="x_day">Day (test week)</label><select id="x_day"></select></div>
+        <div><label for="x_route">Surge on route</label>
+          <select id="x_route"></select></div>
+        <div><label for="x_start">Surge starts</label><input id="x_start" type="time" step="300" value="17:00"></div>
+        <div><label for="x_veh">Extra cars</label><input id="x_veh" type="number" min="0" max="3000" step="50" value="400"></div>
+        <div><label for="x_dur">Lasts (min)</label><input id="x_dur" type="number" min="5" max="120" step="5" value="20"></div>
+        <div><label for="x_eps">ε (max extra time)</label><input id="x_eps" type="number" min="0" max="1" step="0.01" value="0.10"></div>
+        <div><label for="x_n">App drivers / 5 min</label><input id="x_n" type="number" min="1" max="200" value="40"></div>
+        <div><button id="x_run">Run experiment</button></div>
+      </div>
+      <div class="status" id="x_status"></div>
+      <div class="headline" id="x_headline"></div>
+      <div class="tiles" id="x_tiles"></div>
+      <div class="grid2">
+        <div>
+          <h3 id="x_t1">Travel time on the surge route when drivers get there (minutes)</h3>
+          <p class="note">Shaded = surge. Dotted line = jam threshold (25% slower than free flow).</p>
+          <div class="chart-box"><canvas id="c_time" role="img" aria-label="Travel time on surge route by strategy"></canvas></div>
+        </div>
+        <div>
+          <h3>Summary</h3>
+          <table id="x_table"><thead><tr><th>Strategy</th><th>Veh-hours</th><th>Avg trip</th><th>Worst delay</th><th>Jammed</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+      <h3 style="margin-top:16px" id="x_t2">Share of app drivers sent to the surge route, by departure time (%)</h3>
+      <p class="note">Watch the blue line drop <i>before</i> the shaded surge: predictive moves drivers away early.</p>
+      <div class="chart-box short"><canvas id="c_share" role="img" aria-label="Share of app drivers sent to surge route"></canvas></div>
+    </div>
+
+    <!-- ====================================================== Forecast -->
+    <div class="card">
+      <h2>Forecast vs actual</h2>
+      <p class="note">The model is trained on weeks 1–3 of synthetic data and tested on week 4 (the days below).
+        Each point is the forecast <b>made 10 or 20 minutes earlier</b> for that time.</p>
+      <div class="controls">
+        <div><label for="f_route">Route</label>
+          <select id="f_route"></select></div>
+        <div><label for="f_h">Forecast made</label>
+          <select id="f_h"><option value="10">10 min ahead</option><option value="20" selected>20 min ahead</option></select></div>
+        <div><label for="f_day">Day</label><select id="f_day"></select></div>
+      </div>
+      <div class="grid2">
+        <div>
+          <div class="chart-box"><canvas id="c_fc" role="img" aria-label="Forecast versus actual inflow"></canvas></div>
+        </div>
+        <div>
+          <h3>Average error (MAE, cars/hour, all routes)</h3>
+          <p class="note">Lower is better. "During surges" = times when an event is adding traffic.</p>
+          <table id="mae_table"><thead><tr><th>Method</th><th>+10 min</th><th>+20 min</th><th>Surges +10</th><th>Surges +20</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const css = (n) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const fmt = (x, d = 0) => Number(x).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+const MODES = ["predictive", "reactive", "selfish"];
+const MODE_LABEL = { predictive: "Predictive (ours)", reactive: "Reactive (ours)", selfish: "Selfish (fastest now)" };
+const MODE_COLOR = () => ({ predictive: css("--series-1"), reactive: css("--series-2"), selfish: css("--series-3") });
+const METHOD_LABEL = { model: "Gradient boosting (ours)", slot_average: "Historical average for slot",
+                       last_week: "Same time last week", persistence: "No change (now)" };
+let charts = {}, sw = null;
+
+// Plugin: shaded time bands + vertical marker lines (by category label "HH:MM")
+const bands = {
+  id: "bands",
+  beforeDatasetsDraw(chart, _a, opts) {
+    const { ctx, chartArea: a, scales: { x } } = chart;
+    const pos = (t) => {
+      const labels = chart.data.labels; if (!labels.length) return null;
+      let i = labels.findIndex((l) => l >= t);
+      if (i === -1) return x.getPixelForValue(labels.length - 1);
+      return x.getPixelForValue(i);
+    };
+    ctx.save();
+    for (const b of opts.ranges || []) {
+      const x0 = pos(b.start), x1 = pos(b.end); if (x0 == null) continue;
+      ctx.fillStyle = css("--band"); ctx.fillRect(x0, a.top, Math.max(2, x1 - x0), a.bottom - a.top);
+      if (b.label) { ctx.fillStyle = css("--text-secondary"); ctx.font = "11px system-ui"; ctx.fillText(b.label, x0 + 4, a.top + 12); }
+    }
+    for (const m of opts.lines || []) {
+      const px = pos(m.at); if (px == null) continue;
+      ctx.strokeStyle = css("--text-primary"); ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = css("--text-primary"); ctx.font = "11px system-ui";
+      ctx.textAlign = m.align || "left"; ctx.fillText(m.label, px + (m.align === "right" ? -4 : 4), a.bottom - 6);
+      ctx.textAlign = "left";
+    }
+    ctx.restore();
+  },
+};
+Chart.register(bands);
+
+function filled(datasets) {
+  return datasets.map((d) => ({ ...d, backgroundColor: d.backgroundColor || d.borderColor }));
+}
+
+function lineOptions(yTitle, extra = {}) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+    elements: { point: { radius: 0, hoverRadius: 4 }, line: { borderWidth: 2, tension: 0 } },
+    plugins: {
+      legend: { position: "top", align: "start", labels: { color: css("--text-secondary"), boxWidth: 10, boxHeight: 10,
+                filter: (item) => !item.text.startsWith("_") } },
+      tooltip: { filter: (item) => !item.dataset.label.startsWith("_"),
+                 callbacks: { label: (c) => ` ${c.dataset.label}: ${fmt(c.parsed.y, 1)}` } },
+      bands: {},
+    },
+    scales: {
+      x: { grid: { display: false }, border: { color: css("--axis") },
+           ticks: { color: css("--text-secondary"), maxTicksLimit: 10, autoSkip: true, maxRotation: 0 } },
+      y: { grid: { color: css("--grid") }, border: { display: false }, ticks: { color: css("--text-secondary") },
+           title: { display: true, text: yTitle, color: css("--text-secondary") }, ...extra },
+    },
+  };
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(Array.isArray(d) ? d.map((e) => `${e.loc.at(-1)}: ${e.msg}`).join("; ") : (d || res.statusText));
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------- forecast
+async function loadForecast() {
+  const forNetwork = sw.network;
+  const s = await api(`/forecast/series?${sw.query()}&route=${encodeURIComponent($("f_route").value)}&horizon=${$("f_h").value}&day_offset=${$("f_day").value}`);
+  if (forNetwork !== sw.network) return;      // user switched network meanwhile
+  const dsList = [
+    { label: "Actual", data: s.actual, borderColor: css("--text-primary") },
+    { label: METHOD_LABEL.model, data: s.model, borderColor: css("--series-1") },
+    { label: METHOD_LABEL.slot_average, data: s.slot_average, borderColor: css("--series-2") },
+    { label: METHOD_LABEL.last_week, data: s.last_week, borderColor: css("--series-3") },
+  ];
+  const opts = lineOptions("cars / hour entering route", { beginAtZero: true });
+  opts.plugins.bands = { ranges: s.events.map((e) => ({ start: e.start, end: e.end, label: `event +${e.vehicles}` })) };
+  if (charts.fc) charts.fc.destroy();
+  charts.fc = new Chart($("c_fc"), { type: "line", data: { labels: s.times, datasets: filled(dsList) }, options: opts });
+}
+
+async function loadMetrics() {
+  const forNetwork = sw.network;
+  const m = await api(`/forecast/metrics?${sw.query()}`);
+  if (forNetwork !== sw.network) return;
+  const order = ["model", "slot_average", "last_week", "persistence"];
+  const cols = [["10", "mae_all"], ["20", "mae_all"], ["10", "mae_events"], ["20", "mae_events"]];
+  const best = cols.map(([h, k]) => Math.min(...order.map((o) => m.methods[o][h][k])));
+  $("mae_table").querySelector("tbody").innerHTML = order.map((o) => `<tr><td>${METHOD_LABEL[o]}</td>${
+    cols.map(([h, k], i) => { const v = m.methods[o][h][k];
+      return `<td class="${v === best[i] ? "best" : ""}">${fmt(v)}</td>`; }).join("")}</tr>`).join("");
+}
+
+// ---------------------------------------------------------------- experiment
+async function runExperiment() {
+  const forNetwork = sw.network;
+  $("x_run").disabled = true;
+  $("x_status").className = "status"; $("x_status").textContent = "Running… (a few seconds)";
+  try {
+    const r = await api("/experiment", {
+      network: sw.network, day_offset: Number($("x_day").value), surge_route: $("x_route").value, surge_start: $("x_start").value,
+      surge_vehicles: Number($("x_veh").value), surge_duration_min: Number($("x_dur").value),
+      epsilon: Number($("x_eps").value), app_drivers_per_step: Number($("x_n").value) });
+    if (forNetwork !== sw.network) return;      // user switched network meanwhile
+    renderExperiment(r);
+    $("x_status").textContent = "";
+  } catch (e) { $("x_status").className = "status err"; $("x_status").textContent = e.message; }
+  finally { $("x_run").disabled = false; }
+}
+
+function minutesBetween(a, b) { const t = (s) => +s.slice(0, 2) * 60 + +s.slice(3); return t(b) - t(a); }
+
+function renderExperiment(r) {
+  const S = Object.fromEntries(MODES.map((m) => [m, r.modes[m].summary]));
+  const route = r.surge.route, color = MODE_COLOR();
+  $("x_t1").textContent = `Travel time on route ${route} when drivers get there (minutes)`;
+  $("x_t2").textContent = `Share of app drivers sent to route ${route}, by departure time (%)`;
+
+  // headline
+  let h = `${r.day}: +${fmt(r.surge.vehicles)} cars on route ${route} from ${r.surge.start} to ${r.surge.end}. `;
+  if (r.predictive_diverts_at && r.jam_at) {
+    const lead = minutesBetween(r.predictive_diverts_at, r.jam_at);
+    h += lead > 0 ? `<b>Predictive starts diverting at ${r.predictive_diverts_at}, ${lead} min before route ${route} jams (${r.jam_at}).</b>`
+                  : `Predictive diverts at ${r.predictive_diverts_at}; route ${route} jams at ${r.jam_at}.`;
+  } else if (!r.jam_at) {
+    h += `Route ${route} never reaches the jam threshold under reactive routing, so there is little to fix.`;
+  } else {
+    h += `Predictive did not need a big diversion: few app drivers were using route ${route} at that time.`;
+  }
+  $("x_headline").innerHTML = h;
+
+  // tiles
+  const vhR = S.reactive.vehicle_hours - S.predictive.vehicle_hours;
+  const vhS = S.selfish.vehicle_hours - S.predictive.vehicle_hours;
+  const tile = (label, value, delta, cls = "") =>
+    `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div><div class="delta ${cls}">${delta}</div></div>`;
+  $("x_tiles").innerHTML =
+    tile("Vehicle-hours saved vs reactive", fmt(vhR, 1), `vs selfish: ${fmt(vhS, 1)} (all traffic in the corridor)`, vhR > 0 ? "good" : vhR < 0 ? "bad" : "") +
+    tile("Worst app-driver delay", `${fmt(S.predictive.app_max_delay_min, 1)} min`,
+         `reactive ${fmt(S.reactive.app_max_delay_min, 1)} · selfish ${fmt(S.selfish.app_max_delay_min, 1)} min`) +
+    tile(`Route ${route} peak travel time`, `${fmt(S.predictive.surge_route_peak_min, 1)} min`,
+         `reactive ${fmt(S.reactive.surge_route_peak_min, 1)} min`) +
+    tile(`Minutes route ${route} is jammed`, `${fmt(S.predictive.surge_route_jammed_min)}`,
+         `reactive ${fmt(S.reactive.surge_route_jammed_min)} · selfish ${fmt(S.selfish.surge_route_jammed_min)}`);
+
+  // table
+  const best = (k) => Math.min(...MODES.map((m) => S[m][k]));
+  const cell = (m, k, d, unit = "") => `<td class="${S[m][k] === best(k) ? "best" : ""}">${fmt(S[m][k], d)}${unit}</td>`;
+  $("x_table").querySelector("tbody").innerHTML = MODES.map((m) =>
+    `<tr><td><span class="swatch" style="background:${color[m]}"></span>${MODE_LABEL[m]}</td>
+      ${cell(m, "vehicle_hours", 0)}${cell(m, "app_avg_trip_min", 1, " min")}
+      ${cell(m, "app_max_delay_min", 1, " min")}${cell(m, "surge_route_jammed_min", 0, " min")}</tr>`).join("");
+
+  // chart 1: travel time
+  const times = r.modes.predictive.route_time.times;
+  const ds1 = MODES.map((m) => ({ label: MODE_LABEL[m], data: r.modes[m].route_time.values, borderColor: color[m] }));
+  ds1.push({ label: "_jam", data: times.map(() => r.jam_threshold_min), borderColor: css("--text-secondary"),
+             borderWidth: 1, borderDash: [2, 3] });
+  const o1 = lineOptions("minutes");
+  o1.plugins.bands = { ranges: [{ start: r.surge.start, end: r.surge.end, label: "surge" }],
+                       lines: r.jam_at ? [{ at: r.jam_at, label: `jams ${r.jam_at}`, align: "right" }] : [] };
+  if (charts.time) charts.time.destroy();
+  charts.time = new Chart($("c_time"), { type: "line", data: { labels: times, datasets: filled(ds1) }, options: o1 });
+
+  // chart 2: share
+  const st = r.modes.predictive.share.times;
+  const ds2 = MODES.map((m) => ({ label: MODE_LABEL[m], data: r.modes[m].share.values, borderColor: color[m], stepped: "before" }));
+  const o2 = lineOptions("% of app drivers", { min: 0, max: 100 });
+  const lines = [];
+  if (r.predictive_diverts_at) lines.push({ at: r.predictive_diverts_at, label: `predictive diverts ${r.predictive_diverts_at}`, align: "right" });
+  o2.plugins.bands = { ranges: [{ start: r.surge.start, end: r.surge.end, label: "surge" }], lines };
+  if (charts.share) charts.share.destroy();
+  charts.share = new Chart($("c_share"), { type: "line", data: { labels: st, datasets: filled(ds2) }, options: o2 });
+}
+
+// ---------------------------------------------------------------- start
+async function onNetwork(network, info) {
+  $("x_status").className = "status";
+  $("x_status").textContent = network === "trip"
+    ? "Making 4 weeks of simulated traffic for your trip's roads and training the forecaster (first time only)…"
+    : "Loading…";
+  $("net_note").innerHTML = network === "trip"
+    ? "Your trip's <b>real routes</b> (OpenStreetMap). Traffic is <b>simulated</b>. Each route is treated as one road with its narrowest part as the bottleneck (same model as the practice network)."
+    : "";
+  const opts = info.routes.map((r) => `<option value="${r.id}">${r.id}${network === "trip" ? " · " + r.name : ""}</option>`).join("");
+  $("x_route").innerHTML = opts; $("f_route").innerHTML = opts;
+  const d = info.defaults;
+  $("x_route").value = d.surge_route; $("f_route").value = d.surge_route;
+  $("x_start").value = d.surge_start; $("x_veh").value = d.surge_vehicles;
+  $("x_dur").value = d.surge_duration_min; $("x_n").value = d.app_drivers_per_step;
+  try {
+    const days = await api(`/forecast/days?${sw.query()}`);
+    for (const sel of ["x_day", "f_day"]) {
+      $(sel).innerHTML = days.map((x) => `<option value="${x.day_offset}">${x.label}${x.events ? ` · ${x.events} event${x.events > 1 ? "s" : ""}` : ""}</option>`).join("");
+    }
+    $("x_day").value = String(d.day_offset);
+    const withEvent = days.find((x) => x.events > 0 && x.day_offset !== d.day_offset) || days[0];
+    $("f_day").value = String(withEvent.day_offset);
+    await Promise.all([runExperiment(), loadForecast(), loadMetrics()]);
+  } catch (e) { $("x_status").className = "status err"; $("x_status").textContent = e.message; }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  $("x_run").addEventListener("click", runExperiment);
+  for (const id of ["f_route", "f_h", "f_day"]) $(id).addEventListener("change", loadForecast);
+  try {
+    sw = await NetworkSwitch.init("net_switch", onNetwork);
+    await onNetwork(sw.network, sw.current());
+  } catch (e) { $("x_status").className = "status err"; $("x_status").textContent = e.message; }
+});
+</script>
+</body>
+</html>

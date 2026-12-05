@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Goober Dashers · Map</title>
+  <meta name="theme-color" content="#15123A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Goober Dashers">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/img/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/img/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="/static/goober.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/shell.js"></script>
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar" id="shell"></nav>
+  <main class="main view">
+    <div class="mapwrap">
+      <div class="mapwrap__map{% if dark_map %} map--dark{% endif %}" id="map"></div>
+
+      <aside class="planner" id="panel">
+        <h1 class="planner__title">Where to, Dasher?</h1>
+        <p class="planner__sub">Fair routes for everyone: never more than ε slower than your fastest road.</p>
+
+        <div class="form">
+          <div class="field">
+            <label class="field__label" for="origin">From</label>
+            <div class="ac"><input id="origin" placeholder="Type an address, e.g. 123 Main St Oakville" autocomplete="off">
+              <ul class="ac-list" id="origin_list" role="listbox"></ul></div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="destination">To</label>
+            <div class="ac"><input id="destination" placeholder="Type an address or a place" autocomplete="off">
+              <ul class="ac-list" id="destination_list" role="listbox"></ul></div>
+            <p class="hint">Pick a suggestion, or click the map (1st click = From, 2nd = To).</p>
+          </div>
+
+          <div class="row3">
+            <div class="field"><label class="field__label" for="day">Day</label>
+              <select id="day"><option value="weekday">Weekday</option><option value="weekend">Weekend</option></select></div>
+            <div class="field"><label class="field__label" for="depart">Leave at</label><input id="depart" type="time" step="300" value="17:00"></div>
+            <div class="field"><label class="field__label" for="epsilon">ε</label><input id="epsilon" type="number" min="0" max="1" step="0.05" value="0.10"></div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="group">App drivers making this trip (next {{ window_min }} min)</label>
+            <div class="row-auto">
+              <input id="group" type="number" min="1" max="1000" step="10" value="" placeholder="auto" disabled>
+              <label class="check inline"><input type="checkbox" id="group_auto" checked> Estimate automatically</label>
+            </div>
+            <p class="hint" id="group_note"></p>
+          </div>
+
+          <details id="surge_box">
+            <summary>Add an event surge (optional)</summary>
+            <p class="hint">A scheduled event (game, concert) adds cars to the main roads of one route.</p>
+            <div class="row3">
+              <div class="field"><label class="field__label" for="s_route">On route</label><select id="s_route"><option value="0">1</option></select></div>
+              <div class="field"><label class="field__label" for="s_start">Starts</label><input id="s_start" type="time" step="300" value="17:10"></div>
+              <div class="field"><label class="field__label" for="s_dur">Minutes</label><input id="s_dur" type="number" min="5" max="240" step="5" value="30"></div>
+            </div>
+            <div class="field"><label class="field__label" for="s_vph">Extra cars per hour</label>
+              <input id="s_vph" type="number" min="0" max="10000" step="100" value="1500"></div>
+            <label class="check"><input type="checkbox" id="s_on"> Use this surge</label>
+          </details>
+
+          <div class="buttons">
+            <button id="go" class="btn btn--primary">Plan trip</button>
+            <button id="clear" class="btn btn--secondary">Clear</button>
+          </div>
+
+          <details id="corridor_box">
+            <summary>Or use a real road network (Toronto corridor)</summary>
+            <p class="hint">Real roads, road types and lanes from OpenStreetMap, downloaded once with
+              <code>python -m network.osm_corridor &lt;name&gt;</code>.</p>
+            <select id="corridor_name"></select>
+            <div class="buttons"><button id="corridor_go" class="btn btn--secondary btn--block">Load corridor</button></div>
+          </details>
+        </div>
+
+        <div class="planner__out">
+          <div id="status"></div>
+          <div id="warnings"></div>
+          <div id="traffic_alert"></div>
+          <div id="you"></div>
+          <ol id="routes"></ol>
+          <div id="group_result"></div>
+          <p class="hint" id="note"></p>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+  <script>
+    window.APP_CONFIG = {
+      center: {{ center | tojson }},
+      zoom: {{ zoom | tojson }},
+      tileUrl: {{ tile_url | tojson }},
+      tileAttribution: {{ tile_attribution | tojson }}
+    };
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

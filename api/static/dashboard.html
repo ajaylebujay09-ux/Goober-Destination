@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goober Dashers · Dashboard</title>
+<meta name="theme-color" content="#15123A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Goober Dashers">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/img/icon-192.png">
+<link rel="apple-touch-icon" href="/static/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/static/goober.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/static/shell.js"></script>
+<script src="/static/network-switch.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh; padding: 20px 24px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 2px; }
+  .sub, .note { color: var(--text-secondary); font-size: 13px; }
+  .note { margin: 0 0 10px; }
+  a { color: var(--accent); }
+  .layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .stack { display: grid; gap: 16px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  input { width: 100%; padding: 7px 9px; font-size: 14px; border: 1px solid var(--axis);
+          border-radius: 6px; background: var(--surface-1); color: var(--text-primary); }
+  input[readonly] { color: var(--text-secondary); }
+  .row { display: flex; gap: 8px; }
+  .row > div { flex: 1; }
+  button { margin-top: 12px; padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px;
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--text-primary); border: 1px solid var(--axis); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .result { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+  .result .err { color: var(--bad); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); }
+  .tile .value { font-size: 26px; font-weight: 650; margin: 2px 0; }
+  .tile .delta { font-size: 13px; color: var(--text-secondary); }
+  .tile .delta.good { color: var(--good); }
+  .tile .delta.bad { color: var(--bad); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .chart-box { position: relative; height: 260px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  .live { font-size: 12px; color: var(--text-secondary); }
+  .chip { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin: 1px 2px 1px 0;
+          border: 1px solid var(--resid-ink); color: var(--resid-ink); white-space: nowrap; }
+  .chip.soft { border-color: var(--axis); color: var(--text-secondary); }
+  tr.resid td { background: var(--resid-band); }
+  select { padding: 7px 9px; font-size: 14px; border: 1px solid var(--axis); border-radius: 6px;
+           background: var(--surface-1); color: var(--text-primary); width: 100%; }
+  .ns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 16px; }
+  .ns-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .ns-btn { margin: 0; padding: 7px 12px; font-size: 13px; border-radius: 999px; border: 1px solid var(--axis);
+            background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  .ns-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ns-btn.on .ns-sub { color: rgba(255,255,255,.85); }
+  .ns-btn:disabled { cursor: default; opacity: 1; color: var(--text-secondary); }
+  .ns-sub { color: var(--text-secondary); font-weight: 400; }
+  .ns-btn a { color: var(--accent); }
+
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="app">
+<nav class="sidebar" id="shell"></nav>
+<main class="main viz-root">
+  <section class="band">
+    <svg class="band__art" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M220 150 C 320 150, 330 40, 430 40 S 560 120, 620 60"/>
+      <path d="M200 20 C 300 30, 380 130, 480 110 S 580 20, 640 30"/>
+      <circle class="band__car band__car--sun" cx="430" cy="40" r="7"/>
+      <circle class="band__car band__car--white" cx="480" cy="110" r="6"/>
+      <circle class="band__car band__car--blue" cx="300" cy="118" r="6"/>
+    </svg>
+    <div class="band__content">
+      <span class="band__place" id="corridor">Toy network</span>
+      <h1 class="band__title">Dashboard</h1>
+      <p class="band__summary">Send drivers through the network and watch the split: our fair, coordinated routing vs. everyone driving selfishly.</p>
+      <div class="band__chips"><span class="band__chip"><span class="live" id="live">●&nbsp;live</span></span><span class="band__chip">Fair: ≤ ε extra time</span><span class="band__chip">Protects school zones</span></div>
+    </div>
+    <img class="band__logo" src="/static/img/icon-192.png" alt="Goober Dashers logo">
+  </section>
+  <div class="ns" id="net_switch"></div>
+
+  <div class="layout">
+    <!-- ------------------------------------------------ controls -->
+    <div class="stack">
+      <div class="card">
+        <h2>One driver</h2>
+        <p class="note">Simulates one app user asking for a route.</p>
+        <label for="driver_id">Driver ID</label>
+        <input id="driver_id">
+        <label for="origin">From</label>
+        <input id="origin" readonly>
+        <label for="destination">To</label>
+        <input id="destination" readonly>
+        <label for="epsilon">Max extra time vs fastest (ε): <span id="eps_label"></span></label>
+        <input id="epsilon" type="range" min="0" max="0.5" step="0.01">
+        <button id="send">Get my route</button>
+        <div class="result" id="route_result"></div>
+      </div>
+
+      <div class="card">
+        <h2>Batch of drivers</h2>
+        <p class="note">Same drivers go through 3 strategies: ours, everyone-selfish, and naive.
+          <span id="batch_hint"></span></p>
+        <div class="row">
+          <div><label for="n_drivers">Drivers</label><input id="n_drivers" type="number" min="1" max="20000" value="900"></div>
+          <div><label for="b_eps">ε</label><input id="b_eps" type="number" min="0" max="1" step="0.01" value="0.10"></div>
+          <div><label for="adoption">Adoption</label><input id="adoption" type="number" min="0" max="1" step="0.05" value="0.6"></div>
+        </div>
+        <div class="row" id="clock_row">
+          <div><label for="clock_day">Day</label>
+            <select id="clock_day"><option value="weekday">Weekday</option><option value="weekend">Weekend</option></select></div>
+          <div><label for="clock_time">Time of day</label><input id="clock_time" type="time" step="900" value="08:00"></div>
+        </div>
+        <p class="note" id="clock_note" style="margin-top:6px">School zones count 7–9 and 14–16 on weekdays. Changing the time starts again.</p>
+        <div class="row">
+          <button id="run">Run batch</button>
+          <button id="reset" class="secondary">Reset</button>
+        </div>
+        <div class="result" id="batch_result"></div>
+      </div>
+    </div>
+
+    <!-- ------------------------------------------------ results -->
+    <div class="stack">
+      <div class="tiles">
+        <div class="card tile"><div class="label">Drivers (app users / all new)</div>
+          <div class="value" id="t_drivers">0</div><div class="delta" id="t_drivers_d">&nbsp;</div></div>
+        <div class="card tile"><div class="label">Total vehicle-hours (per hour)</div>
+          <div class="value" id="t_vh">–</div><div class="delta" id="t_vh_d">&nbsp;</div></div>
+        <div class="card tile"><div class="label">CO₂ (kg per hour)</div>
+          <div class="value" id="t_co2">–</div><div class="delta" id="t_co2_d">&nbsp;</div></div>
+        <div class="card tile"><div class="label">Worst delay for an app driver</div>
+          <div class="value" id="t_delay">–</div><div class="delta" id="t_delay_d">&nbsp;</div></div>
+        <div class="card tile"><div class="label">New cars on residential streets</div>
+          <div class="value" id="t_res">–</div><div class="delta" id="t_res_d">&nbsp;</div></div>
+      </div>
+
+      <div class="charts">
+        <div class="card">
+          <h2>Route split: new drivers per route</h2>
+          <p class="note">Ours vs. everyone driving selfishly. <span style="color:var(--resid-ink)">Tinted</span> = residential street;
+            dashed line = most extra cars/hour <b>our app</b> may send there (drivers without the app are not controlled).</p>
+          <div class="chart-box"><canvas id="c_split" role="img" aria-label="New drivers per route, ours versus selfish"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Travel time per route (minutes)</h2>
+          <p class="note">Current time on each route after all assignments.</p>
+          <div class="chart-box"><canvas id="c_time" role="img" aria-label="Travel time per route, ours versus selfish"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Saved vs. selfish baseline (%)</h2>
+          <p class="note">Above 0 = better than everyone-selfish. Ours vs. naive "send every 2nd driver to the 2nd-best route".</p>
+          <div class="chart-box"><canvas id="c_saved" role="img" aria-label="Percent of vehicle-hours and CO2 saved versus selfish baseline"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" id="d_card">
+        <h2>Residential shortcut D: selfish drivers flood it, ours keeps it under the cap</h2>
+        <p class="note" id="d_note">Same drivers, more and more traffic (practice network, everyone uses the app, ε = 0.10).</p>
+        <div class="charts" style="grid-template-columns: 1fr 1fr">
+          <div><h3 style="font-size:14px;margin:0 0 6px">Extra cars per hour on D</h3>
+            <div class="chart-box"><canvas id="c_d" role="img" aria-label="Extra cars on route D by number of drivers"></canvas></div></div>
+          <div><h3 style="font-size:14px;margin:0 0 6px">Total vehicle-hours: difference (%)</h3>
+            <div class="chart-box"><canvas id="c_dcost" role="img" aria-label="Total time cost of protecting D"></canvas></div></div>
+        </div>
+        <p class="note" id="d_summary" style="margin-top:8px"></p>
+      </div>
+
+      <div class="card">
+        <h2>Numbers per route</h2>
+        <table id="route_table">
+          <thead><tr><th>Route</th><th>Type</th><th>Rules for our app</th><th>Capacity</th><th>Background</th>
+            <th>Ours: new (app)</th><th>Ours: min</th><th>Selfish: new</th><th>Selfish: min</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
+const fmt = (x, d = 0) => Number(x).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+let charts = {}, net = null, driverCounter = 1, sw = null;
+
+// Tint residential columns and draw each one's cap (category axis, bar charts)
+const residBands = {
+  id: "residBands",
+  _cols(chart, opts) {
+    const cols = (opts && opts.cols) || [];
+    const { scales: { x }, chartArea: a } = chart;
+    const w = (x.getPixelForValue(1) - x.getPixelForValue(0)) || (a.right - a.left);
+    return cols.map((c) => ({ ...c, cx: x.getPixelForValue(c.index), w }));
+  },
+  beforeDatasetsDraw(chart, _a, opts) {               // tinted column behind the bars
+    const { ctx, chartArea: a } = chart;
+    ctx.save();
+    for (const c of this._cols(chart, opts)) {
+      ctx.fillStyle = css("--resid-band");
+      ctx.fillRect(c.cx - c.w / 2, a.top, c.w, a.bottom - a.top);
+      ctx.fillStyle = css("--resid-ink"); ctx.font = "11px system-ui"; ctx.textAlign = "center";
+      ctx.fillText(c.label, c.cx, a.top + 12);
+    }
+    ctx.restore();
+  },
+  afterDatasetsDraw(chart, _a, opts) {                // cap line on top of the bars
+    const { ctx, scales: { y } } = chart;
+    ctx.save();
+    for (const c of this._cols(chart, opts)) {
+      if (c.cap == null) continue;
+      const py = y.getPixelForValue(c.cap);
+      ctx.strokeStyle = css("--resid-ink"); ctx.setLineDash([5, 4]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(c.cx - c.w / 2 + 4, py); ctx.lineTo(c.cx + c.w / 2 - 4, py); ctx.stroke();
+      ctx.setLineDash([]);
+      const text = `app cap ${c.cap}/h`;
+      ctx.font = "600 11px system-ui"; ctx.textAlign = "center";
+      const tw = ctx.measureText(text).width + 8;
+      ctx.fillStyle = css("--surface-1"); ctx.fillRect(c.cx - tw / 2, py - 18, tw, 14);
+      ctx.fillStyle = css("--resid-ink"); ctx.fillText(text, c.cx, py - 7);
+    }
+    ctx.restore();
+  },
+};
+Chart.register(residBands);
+
+function baseOptions(yTitle) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { position: "top", align: "start", labels: { color: css("--text-secondary"), boxWidth: 10, boxHeight: 10 } },
+      tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${fmt(c.parsed.y, yTitle === "%" ? 2 : 1)}${yTitle === "%" ? "%" : ""}` } },
+    },
+    scales: {
+      x: { grid: { display: false }, border: { color: css("--axis") }, ticks: { color: css("--text-secondary") } },
+      y: { beginAtZero: true, grid: { color: css("--grid") }, border: { display: false },
+           ticks: { color: css("--text-secondary") }, title: { display: !!yTitle, text: yTitle, color: css("--text-secondary") } },
+    },
+  };
+}
+
+function bars(label, color) {
+  return { label, data: [], backgroundColor: color, borderRadius: 4, borderSkipped: "start",
+           barPercentage: 0.9, categoryPercentage: 0.7, borderWidth: 0 };
+}
+
+function makeCharts() {
+  const s1 = css("--series-1"), s2 = css("--series-2"), s3 = css("--series-3");
+  charts.split = new Chart($("c_split"), { type: "bar",
+    data: { labels: [], datasets: [bars("Ours", s1), bars("Everyone selfish", s2)] },
+    options: baseOptions("drivers") });
+  charts.time = new Chart($("c_time"), { type: "bar",
+    data: { labels: [], datasets: [bars("Ours", s1), bars("Everyone selfish", s2)] },
+    options: baseOptions("minutes") });
+  charts.saved = new Chart($("c_saved"), { type: "bar",
+    data: { labels: ["Vehicle-hours", "CO₂"], datasets: [bars("Ours", s1), bars("Naive", s3)] },
+    options: baseOptions("%") });
+}
+
+function setDelta(el, text, kind) { el.textContent = text; el.className = "delta" + (kind ? " " + kind : ""); }
+
+function render(state) {
+  const m = state.metrics, c = m.coordinated, s = m.selfish, nv = m.naive;
+  if (!net) {
+    net = state.network;
+    if (net.clock) { $("clock_day").value = net.clock.day; $("clock_time").value = net.clock.time; }
+    $("corridor").textContent = net.kind === "trip"
+      ? `${net.origin.name} → ${net.destination.name} (your trip · real routes, simulated traffic at ${net.depart})`
+      : `${net.origin.name} → ${net.destination.name} (practice network)`;
+    $("origin").value = net.origin.name;
+    $("destination").value = net.destination.name;
+  }
+  const routes = state.routes, selfish = state.selfish_routes;
+  const labels = routes.map((r) => net.kind === "trip" ? `Route ${r.id}` : `${r.id} · ${r.road_type}`);
+
+  const isMain = (r) => r.road_type === "highway" || r.road_type === "arterial";
+  charts.split.options.plugins.residBands = { cols: routes.map((r, i) => ({ r, i }))
+    .filter(({ r }) => !isMain(r))
+    .map(({ r, i }) => ({ index: i, cap: r.cap_app_vph, label: r.rules.includes("school zone (school hours)") ? "residential · school zone" : "residential" })) };
+  charts.split.data.labels = labels;
+  charts.split.data.datasets[0].data = routes.map((r) => r.new_vehicles);
+  charts.split.data.datasets[1].data = selfish.map((r) => r.new_vehicles);
+  charts.time.data.labels = labels;
+  charts.time.data.datasets[0].data = routes.map((r) => r.travel_time_min);
+  charts.time.data.datasets[1].data = selfish.map((r) => r.travel_time_min);
+  const pct = (base, x) => base ? (base - x) / base * 100 : 0;
+  charts.saved.data.datasets[0].data = [pct(s.total_vehicle_hours, c.total_vehicle_hours), pct(s.total_co2_kg, c.total_co2_kg)];
+  charts.saved.data.datasets[1].data = [pct(s.total_vehicle_hours, nv.total_vehicle_hours), pct(s.total_co2_kg, nv.total_co2_kg)];
+  Object.values(charts).forEach((ch) => ch.update());
+
+  // tiles
+  $("t_drivers").textContent = `${fmt(m.n_app_drivers)} / ${fmt(m.n_drivers)}`;
+  setDelta($("t_drivers_d"), m.n_drivers ? `${fmt(m.n_app_drivers / m.n_drivers * 100)}% use the app` : "no drivers yet");
+  $("t_vh").textContent = fmt(c.total_vehicle_hours);
+  const vhs = m.vs_selfish.vehicle_hours_saved;
+  setDelta($("t_vh_d"), `${vhs >= 0 ? "▼" : "▲"} ${fmt(Math.abs(vhs), 1)} vs selfish (${fmt(m.vs_selfish.vehicle_hours_saved_pct, 2)}%)`,
+           vhs > 0.05 ? "good" : vhs < -0.05 ? "bad" : "");
+  $("t_co2").textContent = fmt(c.total_co2_kg);
+  const co2s = m.vs_selfish.co2_kg_saved;
+  setDelta($("t_co2_d"), `${co2s >= 0 ? "▼" : "▲"} ${fmt(Math.abs(co2s))} kg vs selfish (${fmt(m.vs_selfish.co2_saved_pct, 2)}%)`,
+           co2s > 0.5 ? "good" : co2s < -0.5 ? "bad" : "");
+  const dl = c.delay_app_drivers;
+  $("t_delay").textContent = dl.count ? `${fmt(dl.max_delay_min, 1)} min` : "–";
+  setDelta($("t_delay_d"), dl.count ? `${fmt(dl.max_delay_pct, 1)}% slower than fastest main road · avg ${fmt(dl.avg_delay_min, 1)} min` : "no app drivers yet");
+  $("t_res").textContent = fmt(c.residential_new_vehicles);
+  const resDiff = s.residential_new_vehicles - c.residential_new_vehicles;
+  const residApp = routes.filter((r) => !(r.road_type === "highway" || r.road_type === "arterial"))
+    .reduce((a, r) => a + (r.app_vehicles || 0), 0);
+  setDelta($("t_res_d"), `our app sent ${fmt(residApp)}, drivers without the app ${fmt(c.residential_new_vehicles - residApp)} · selfish world: ${fmt(s.residential_new_vehicles)}`,
+           resDiff > 0 ? "good" : "");
+
+  // table
+  const rulesCell = (r) => {
+    const chips = (r.rules || []).map((x) => `<span class="chip">${escapeHtml(x)}</span>`).join("");
+    const cap = r.cap_app_vph != null ? `<span class="chip">cap ${fmt(r.cap_app_vph)}/h</span>` : "";
+    const pen = r.penalty > 1 ? `<span class="chip soft">cost ×${fmt(r.penalty, 1)}</span>` : "";
+    return chips + cap + pen || `<span class="chip soft">none</span>`;
+  };
+  $("route_table").querySelector("tbody").innerHTML = routes.map((r, i) => `
+    <tr class="${isMain(r) ? "" : "resid"}"><td>${r.id} · ${escapeHtml(r.name)}</td><td>${r.road_type}</td><td style="text-align:left">${rulesCell(r)}</td>
+      <td>${fmt(r.capacity_vph)}</td><td>${fmt(r.background_flow)}</td>
+      <td>${fmt(r.new_vehicles)} <span class="note">(${fmt(r.app_vehicles)})</span></td><td>${fmt(r.travel_time_min, 1)}</td>
+      <td>${fmt(selfish[i].new_vehicles)}</td><td>${fmt(selfish[i].travel_time_min, 1)}</td></tr>`).join("");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(Array.isArray(d) ? d.map((e) => e.msg).join("; ") : (d || res.statusText));
+  }
+  return data;
+}
+
+async function refresh() {
+  if (!sw) return;
+  try { render(await api(`/state?${sw.query()}`)); $("live").textContent = "● live"; }
+  catch (e) { $("live").textContent = "○ server not reachable"; }
+}
+
+async function sendRoute() {
+  const out = $("route_result");
+  $("send").disabled = true;
+  try {
+    const r = await api("/route_request", {
+      network: sw.network, driver_id: $("driver_id").value.trim(), origin: $("origin").value,
+      destination: $("destination").value, epsilon: Number($("epsilon").value) });
+    out.innerHTML = `<b>Route ${r.route}</b> · ${escapeHtml(r.route_name)}<br>
+      ${fmt(r.expected_time_min, 1)} min (fastest ${fmt(r.fastest_time_min, 1)} min, +${fmt(r.delay_vs_fastest_min, 1)} min)<br>
+      <span class="sub">${escapeHtml(r.reason)}</span><br>
+      <a href="${r.google_maps_url}" target="_blank" rel="noopener">Navigate in Google Maps ↗</a>`;
+    nextDriverId();
+    await refresh();
+  } catch (e) { out.innerHTML = `<span class="err">${escapeHtml(e.message)}</span>`; }
+  finally { $("send").disabled = false; }
+}
+
+async function runBatch() {
+  const out = $("batch_result");
+  $("run").disabled = true;
+  out.textContent = "Running…";
+  try {
+    const m = await api("/simulate_batch", { network: sw.network, n_drivers: Number($("n_drivers").value),
+      epsilon: Number($("b_eps").value), adoption: Number($("adoption").value) });
+    out.textContent = `Done. ${fmt(m.n_drivers)} drivers in total.`;
+    await refresh();
+  } catch (e) { out.innerHTML = `<span class="err">${escapeHtml(e.message)}</span>`; }
+  finally { $("run").disabled = false; }
+}
+
+async function resetAll() {
+  await api(`/reset?${sw.query()}`, {});
+  $("route_result").textContent = ""; $("batch_result").textContent = "";
+  driverCounter = 1; nextDriverId(true);
+  await refresh();
+}
+
+function nextDriverId(reset) {
+  if (!reset) driverCounter += 1;
+  $("driver_id").value = `driver-${driverCounter}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function setClock() {
+  if (!sw || sw.network !== "practice") return;
+  await api("/settings", { day: $("clock_day").value, time: $("clock_time").value });
+  $("route_result").textContent = ""; $("batch_result").textContent = "";
+  await refresh();
+  loadD();
+}
+
+let dCharts = {};
+async function loadD() {
+  if (!sw || sw.network !== "practice") return;
+  const day = $("clock_day").value, time = $("clock_time").value, eps = Number($("b_eps").value) || 0.1;
+  $("d_summary").textContent = "Running the experiment…";
+  let d;
+  try { d = await api(`/suitability?day=${day}&time=${time}&epsilon=${eps}`); }
+  catch (e) { $("d_summary").textContent = e.message; return; }
+  const n = d.n_drivers.map(String);
+  const line = (label, data, color, extra = {}) => ({ label, data, borderColor: color, backgroundColor: color,
+    borderWidth: 2, pointRadius: 2, tension: 0, ...extra });
+  const opts = (yTitle) => {
+    const o = baseOptions(yTitle);
+    o.scales.x.title = { display: true, text: "new drivers in the hour", color: css("--text-secondary") };
+    o.plugins.tooltip.callbacks.label = (c) => ` ${c.dataset.label}: ${fmt(c.parsed.y, 1)}`;
+    o.plugins.legend.labels.filter = (it) => !it.text.startsWith("_");
+    return o;
+  };
+  const ds1 = [
+    line("Selfish", d.d_cars.selfish, css("--series-2")),
+    line("Ours without rules", d.d_cars.ours_no_rules, css("--series-3")),
+    line("Ours with rules", d.d_cars.ours, css("--series-1")),
+  ];
+  if (d.cap != null) ds1.push(line(`Cap ${d.cap}/h`, n.map(() => d.cap), css("--resid-ink"), { borderDash: [5, 4], pointRadius: 0, borderWidth: 1.5 }));
+  const ds2 = [
+    line("Ours vs selfish", d.vh_ours_vs_selfish_pct, css("--series-1")),
+    line("Ours vs ours without rules (cost of protecting D)", d.vh_cost_of_rules_pct, css("--series-3")),
+  ];
+  for (const [key, el, ds, yt] of [["d", "c_d", ds1, "cars / hour"], ["cost", "c_dcost", ds2, "%"]]) {
+    if (dCharts[key]) dCharts[key].destroy();
+    const o = opts(yt); if (key === "d") o.scales.y.beginAtZero = true; else o.scales.y.beginAtZero = false;
+    dCharts[key] = new Chart($(el), { type: "line", data: { labels: n, datasets: ds }, options: o });
+  }
+  const i = d.n_drivers.indexOf(2000) >= 0 ? d.n_drivers.indexOf(2000) : d.n_drivers.length - 1;
+  $("d_note").textContent = `Same drivers, more and more traffic (practice network, ${d.clock.day} ${d.clock.time}, everyone uses the app, ε = ${eps}).`;
+  $("d_summary").innerHTML = `At <b>${fmt(d.n_drivers[i])}</b> drivers: selfish drivers send <b>${fmt(d.d_cars.selfish[i])}</b> extra cars/h through D,
+    ours <b>${fmt(d.d_cars.ours[i])}</b> (cap ${d.cap}/h). Total travel time: ${d.vh_ours_vs_selfish_pct[i] >= 0 ? "+" : ""}${fmt(d.vh_ours_vs_selfish_pct[i], 1)}% vs selfish,
+    ${d.vh_cost_of_rules_pct[i] >= 0 ? "+" : ""}${fmt(d.vh_cost_of_rules_pct[i], 1)}% vs our router without the rules.`;
+}
+
+function onNetwork(network, info) {
+  net = null;
+  $("route_result").textContent = ""; $("batch_result").textContent = "";
+  $("n_drivers").value = info.batch_default;
+  const practice = network === "practice";
+  $("clock_row").style.display = practice ? "" : "none";
+  $("clock_note").textContent = practice ? "School zones count 7–9 and 14–16 on weekdays. Changing the time starts again."
+                                         : "Your trip uses the day and time chosen on the map page.";
+  $("d_card").style.display = practice ? "" : "none";
+  if (practice) loadD();
+  $("batch_hint").textContent = network === "trip"
+    ? "Your trip's roads are bigger than the practice ones, so more drivers are needed to see an effect." : "";
+  refresh();
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  makeCharts();
+  sw = await NetworkSwitch.init("net_switch", onNetwork);
+  $("clock_day").addEventListener("change", setClock);
+  $("clock_time").addEventListener("change", setClock);
+  onNetwork(sw.network, sw.current());
+  $("epsilon").value = "0.05";
+  $("eps_label").textContent = "5%";
+  $("epsilon").addEventListener("input", (e) => $("eps_label").textContent = `${Math.round(e.target.value * 100)}%`);
+  nextDriverId(true);
+  $("send").addEventListener("click", sendRoute);
+  $("run").addEventListener("click", runBatch);
+  $("reset").addEventListener("click", resetAll);
+  setInterval(refresh, 2000);   // "live": other drivers/tabs update the charts too
+});
+</script>
+</body>
+</html>

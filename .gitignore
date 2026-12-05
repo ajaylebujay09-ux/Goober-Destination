@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+# big downloads: keep out of GitHub (the website only needs data/corridor_*.json)
+data/*.csv
+data/*.graphml
+data/trip_graphs/
+cache/

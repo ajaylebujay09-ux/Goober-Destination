@@ -1,0 +1,183 @@
+/* =========================================================
+   Goober Dashers theme for the Dashboard and Prediction pages.
+   Loaded AFTER goober.css and after each page's own <style>,
+   so it maps the existing elements (cards, tiles, forms,
+   tables, network switch) onto the Goober look.
+   ========================================================= */
+
+body { font-family: var(--font); }
+
+/* Chart + page tokens used by the page scripts (css("--series-1") etc.) */
+.viz-root {
+  color-scheme: dark;
+  --page: transparent;
+  --surface-1: #262160;
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.62);
+  --grid: rgba(255, 255, 255, 0.08);
+  --axis: rgba(255, 255, 255, 0.22);
+  --border: rgba(255, 255, 255, 0.08);
+  --band: rgba(255, 255, 255, 0.07);
+  --series-1: #2D8CF0;   /* ours (coordinated) */
+  --series-2: #F06A1C;   /* selfish baseline   */
+  --series-3: #1FAE6E;   /* naive / no rules   */
+  --good: #2ECC8A;
+  --bad: #FF5A64;
+  --accent: #67B4FF;
+  --resid-band: rgba(255, 90, 100, 0.14);
+  --resid-ink: #FF8088;
+  background: transparent;
+  color: var(--ink);
+  min-height: 0;
+  padding: 20px 22px 28px;
+}
+
+.viz-root h1, .viz-root h2, .viz-root h3 { font-family: var(--display); font-weight: 600; letter-spacing: 0.005em; }
+.viz-root h2 { font-size: 17px; margin: 0 0 4px; }
+.viz-root h3 { font-size: 14px; }
+.viz-root .note, .viz-root .sub { color: var(--muted); font-size: 13px; }
+.viz-root a { color: var(--blue-2); text-decoration: none; }
+.viz-root a:hover { color: #fff; }
+
+/* Header band */
+.viz-root .band { margin-bottom: var(--gap); }
+.band__logo {
+  position: relative; flex-shrink: 0; width: 92px; height: 92px; border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18), 0 14px 30px -8px rgba(0, 0, 0, 0.5);
+  animation: bob 4s ease-in-out infinite;
+}
+@keyframes bob { 50% { transform: translateY(-5px) rotate(-3deg); } }
+.band__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.band__chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(10, 8, 30, 0.3); font-size: 12.5px; font-weight: 600; color: #fff;
+}
+
+/* Cards -> Goober panels */
+.viz-root .card {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.viz-root .card:hover { border-color: var(--line-2); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.6); }
+.viz-root .stack, .viz-root .charts, .viz-root .layout { gap: var(--gap); }
+
+/* Tiles -> gradient metric cards */
+.viz-root .tiles { gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+.viz-root .tile {
+  position: relative; overflow: hidden; isolation: isolate; color: #fff; border: 0;
+  border-radius: var(--radius); padding: 14px 16px 16px;
+  background-size: 300% 300%; animation: shift 12s ease infinite;
+  background-image: linear-gradient(135deg, #2D8CF0, #3E5BE0, #6A4BE6, #2D8CF0);
+  transition: transform 260ms var(--spring), box-shadow 260ms var(--ease);
+}
+.viz-root .tile::after {
+  content: ""; position: absolute; right: -30px; bottom: -40px; width: 120px; height: 120px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.12); z-index: -1;
+}
+.viz-root .tile:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.55); }
+.viz-root .tile:nth-child(5n + 2) { background-image: linear-gradient(135deg, #1FAE6E, #14907F, #1FB8A0, #1FAE6E); animation-delay: -3s; }
+.viz-root .tile:nth-child(5n + 3) { background-image: linear-gradient(135deg, #FFC531, #FF8A24, #FFB347, #FFC531); color: var(--navy); animation-delay: -6s; }
+.viz-root .tile:nth-child(5n + 4) { background-image: linear-gradient(135deg, #E8338F, #B4279E, #FF5FAA, #E8338F); animation-delay: -9s; }
+.viz-root .tile:nth-child(5n + 5) { background-image: linear-gradient(135deg, #7C5CE0, #5A3FC0, #9B7BFF, #7C5CE0); animation-delay: -4s; }
+.viz-root .tile .label { font-size: 13px; font-weight: 500; color: inherit; opacity: 0.88; }
+.viz-root .tile .value { font-size: 25px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.viz-root .tile .delta { font-size: 12.5px; color: inherit; opacity: 0.9; }
+.viz-root .tile .delta.good, .viz-root .tile .delta.bad {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; opacity: 1; font-weight: 600;
+}
+.viz-root .tile .delta.good { background: rgba(255, 255, 255, 0.24); color: inherit; }
+.viz-root .tile .delta.bad { background: rgba(31, 27, 77, 0.35); color: #fff; }
+.viz-root .good { color: var(--good); }
+.viz-root .bad { color: var(--bad); }
+
+/* Forms */
+.viz-root label { color: var(--ink-2); font-weight: 500; font-size: 13px; }
+.viz-root input, .viz-root select {
+  height: 40px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06); color: #fff; font: 500 14px var(--font);
+}
+.viz-root select {
+  appearance: none; -webkit-appearance: none; padding-right: 32px;
+  background: rgba(255, 255, 255, 0.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffffff' stroke-opacity='.6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+}
+.viz-root select option { color: var(--navy); }
+.viz-root input:focus, .viz-root select:focus { outline: 0; border-color: var(--pink); box-shadow: 0 0 0 3px rgba(232, 51, 143, 0.3); }
+.viz-root input[readonly] { color: var(--muted); }
+.viz-root input[type=time]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.6; }
+.viz-root input[type=range] {
+  -webkit-appearance: none; appearance: none; height: 6px; padding: 0; border: 0; margin: 10px 0;
+  border-radius: 3px; background: linear-gradient(90deg, var(--blue), var(--pink)); cursor: pointer;
+}
+.viz-root input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 4px rgba(232, 51, 143, 0.35), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.viz-root input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(232, 51, 143, 0.35); }
+
+/* Buttons */
+.viz-root button {
+  position: relative; overflow: hidden; height: 40px; padding: 0 18px; border: 1px solid transparent;
+  border-radius: 12px; font: 600 14px/1 var(--font); color: #fff; cursor: pointer;
+  background: var(--grad-primary); background-size: 300% 300%; animation: shift 8s ease infinite;
+  box-shadow: 0 6px 18px rgba(232, 51, 143, 0.35);
+  transition: transform 140ms var(--ease), filter 140ms ease, box-shadow 140ms ease;
+}
+.viz-root button:hover { transform: translateY(-1px); filter: brightness(1.1); }
+.viz-root button:active { transform: scale(0.96); }
+.viz-root button.secondary { background: rgba(255, 255, 255, 0.06); border-color: var(--line-2); box-shadow: none; animation: none; }
+.viz-root button.secondary:hover { background: rgba(255, 255, 255, 0.12); }
+.viz-root button:disabled { opacity: 0.6; cursor: wait; transform: none; }
+
+/* Results / status text (names shared with goober.css, so reset them here) */
+.viz-root .result { display: block; padding: 0; border: 0; margin-top: 12px; gap: 0; }
+.viz-root .result .err, .viz-root .status.err { color: var(--jam); }
+.viz-root .status { display: block; font-size: 13px; color: var(--muted); min-height: 18px; }
+
+/* Tables */
+.viz-root table { font-size: 13px; }
+.viz-root th, .viz-root td { border-bottom: 1px solid var(--line); padding: 8px; }
+.viz-root th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.viz-root tbody tr { transition: background-color 140ms ease; }
+.viz-root tbody tr:hover td { background: rgba(255, 255, 255, 0.04); }
+.viz-root tr.resid td { background: var(--resid-band); }
+.viz-root .swatch { border-radius: 50%; width: 10px; height: 10px; }
+.viz-root .chip { border-radius: 999px; border-color: rgba(255, 128, 136, 0.6); color: var(--resid-ink); background: rgba(255, 90, 100, 0.1); }
+.viz-root .chip.soft { border-color: var(--line-2); color: var(--ink-2); background: rgba(255, 255, 255, 0.05); }
+
+/* Network switch -> segmented pills */
+.viz-root .ns { margin: 0 0 var(--gap); padding: 8px 10px; border-radius: var(--radius); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+.viz-root .ns-label { color: var(--muted); }
+.viz-root .ns-btn {
+  height: auto; padding: 8px 14px; border-radius: 10px; border: 1px solid transparent; animation: none; box-shadow: none;
+  background: transparent; color: var(--ink-2); font: 600 13px var(--font);
+}
+.viz-root .ns-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; filter: none; }
+.viz-root .ns-btn.on { background: #fff; color: var(--navy); border-color: #fff; }
+.viz-root .ns-btn.on .ns-sub { color: rgba(31, 27, 77, 0.7); }
+.viz-root .ns-btn:disabled { color: var(--muted); background: transparent; opacity: 1; }
+.viz-root .ns-sub { color: var(--muted); }
+
+/* Live text in the band */
+.viz-root .live { color: #fff; opacity: 0.85; font-size: 12.5px; }
+
+/* Card entrance */
+.viz-root.is-entering .card, .viz-root.is-entering .tile { animation: rise 460ms var(--ease) both; }
+.viz-root.is-entering .tile { animation: rise 460ms var(--ease) both, shift 12s ease infinite; }
+.viz-root.is-entering .stack > :nth-child(2), .viz-root.is-entering .tiles > :nth-child(2) { animation-delay: 60ms; }
+.viz-root.is-entering .stack > :nth-child(3), .viz-root.is-entering .tiles > :nth-child(3) { animation-delay: 120ms; }
+.viz-root.is-entering .stack > :nth-child(4), .viz-root.is-entering .tiles > :nth-child(4) { animation-delay: 180ms; }
+
+@media (max-width: 760px) {
+  .viz-root .charts { grid-template-columns: minmax(0, 1fr) !important; }
+  .viz-root .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .viz-root .card { min-width: 0; }
+  .viz-root table { display: block; overflow-x: auto; }
+  .viz-root .band__title { font-size: 26px; }
+  .viz-root .ns-btn { width: 100%; text-align: left; }
+  .viz-root { padding: 12px 12px calc(92px + env(safe-area-inset-bottom)); }
+  .band__logo { display: none; }
+  .viz-root .tile .value { font-size: 22px; }
+}

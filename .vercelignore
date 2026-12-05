@@ -1,0 +1,12 @@
+# Not needed by the website, keep the upload small
+tests/
+outputs/
+output/
+cache/
+**/__pycache__/
+.pytest_cache/
+.vscode/
+data/*.csv
+data/*.graphml
+data/trip_graphs/
+*.zip
